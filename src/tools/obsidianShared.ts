@@ -3,27 +3,24 @@ import { promisify } from "util";
 
 const exec = promisify(execFile);
 
-// Ensure Obsidian CLI is in PATH regardless of how the server is launched.
-// The obsidian binary lives next to Obsidian.exe in Program Files.
-const OBSIDIAN_BIN_DIR = "C:\\Program Files\\Obsidian";
-const NPM_GLOBAL_DIR = "C:\\Users\\admin\\AppData\\Roaming\\npm";
-for (const dir of [OBSIDIAN_BIN_DIR, NPM_GLOBAL_DIR]) {
-  if (!process.env.PATH?.includes(dir)) {
-    process.env.PATH = dir + ";" + (process.env.PATH ?? "");
-  }
+// Full paths, so launching never depends on PATH. Defuddle is an npm global whose
+// .cmd wrapper would need a shell, so its JS entry point is run with Node instead.
+const OBSIDIAN_CLI_PATH = "C:/Program Files/Obsidian/Obsidian.com";
+const DEFUDDLE_CLI_PATH = "C:/Users/admin/AppData/Roaming/npm/node_modules/defuddle/dist/cli.js";
+
+// Never route these through `cmd /c`: it treats "&" and "|" inside an argument
+// (a URL's query string, for example) as the start of a second command.
+async function run(executable: string, args: string[]): Promise<string> {
+  const { stdout, stderr } = await exec(executable, args, { timeout: 30_000, windowsHide: true });
+  return (stdout || stderr).trim();
 }
 
-/** Shared by obsidian.ts (CLI/defuddle) and obsidianStructured.ts (canvas/base). */
-export async function run(bin: string, args: string[]): Promise<string> {
-  // On Windows, execFile can't resolve .cmd/.ps1 wrappers directly.
-  // Routing through cmd /c handles npm global installs (defuddle.cmd etc.)
-  // and avoids ENOENT for scripts that aren't .exe.
-  const isWindows = process.platform === "win32";
-  const [spawnBin, spawnArgs] = isWindows
-    ? ["cmd", ["/c", bin, ...args]]
-    : [bin, args];
-  const { stdout, stderr } = await exec(spawnBin, spawnArgs, { timeout: 30_000, windowsHide: true });
-  return (stdout || stderr).trim();
+export function runObsidianCli(args: string[]): Promise<string> {
+  return run(OBSIDIAN_CLI_PATH, args);
+}
+
+export function runDefuddle(args: string[]): Promise<string> {
+  return run(process.execPath, [DEFUDDLE_CLI_PATH, ...args]);
 }
 
 export function errorText(error: unknown): string {

@@ -22,7 +22,7 @@ import { registerVaultTools } from "./tools/vault.js";
 import { registerJarvisTools } from "./tools/jarvis.js";
 import { registerSqliteTools } from "./tools/sqlite.js";
 import { registerFilesystemTools } from "./tools/filesystem.js";
-import { registerVaultMemorySyncTools } from "./tools/vaultMemorySync.js";
+import { registerMemoryTools } from "./tools/memory.js";
 import { registerObsidianSkillTools } from "./tools/obsidian.js";
 import { registerObsidianStructuredTools } from "./tools/obsidianStructured.js";
 import { registerDiscordTools } from "./tools/discord.js";
@@ -54,7 +54,7 @@ function buildServer(obsidian: ObsidianClient): McpServer {
   registerSqliteTools(server);
   registerFilesystemTools(server);
   registerStudyTools(server, db);
-  registerVaultMemorySyncTools(server, obsidian);
+  registerMemoryTools(server);
   registerObsidianSkillTools(server);
   registerObsidianStructuredTools(server);
   registerDiscordTools(server);

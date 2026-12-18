@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { run, errorText, tokenise } from "./obsidianShared.js";
+import { errorText } from "./obsidianShared.js";
+import { createNote } from "./vault.js";
 
 // ─── schemas ────────────────────────────────────────────────────────────────
 
@@ -27,8 +28,7 @@ export async function writeCanvasFile(path: string, json: string): Promise<{ wri
   if (errors.length > 0) return { written: false, errors };
 
   const canvasPath = path.endsWith(".canvas") ? path : path + ".canvas";
-  const argv = tokenise(`create name="${canvasPath}" content=${JSON.stringify(json)} silent overwrite`);
-  await run("obsidian", argv);
+  createNote(canvasPath, json, true);
   return { written: true, path: canvasPath };
 }
 
@@ -37,8 +37,7 @@ export async function writeBaseFile(path: string, yaml: string): Promise<{ writt
   if (yamlError) return { written: false, error: yamlError };
 
   const basePath = path.endsWith(".base") ? path : path + ".base";
-  const argv = tokenise(`create name="${basePath}" content=${JSON.stringify(yaml)} silent overwrite`);
-  await run("obsidian", argv);
+  createNote(basePath, yaml, true);
   return { written: true, path: basePath };
 }
 

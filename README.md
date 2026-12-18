@@ -7,7 +7,7 @@
 **A personal MCP server for your Obsidian vault, SQLite database, and filesystem —
 accessible from any Claude client, anywhere.**
 
-[![Version](https://img.shields.io/badge/version-1.8.1-blue.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-1.10.0-blue.svg)](package.json)
 [![MCP](https://img.shields.io/badge/protocol-MCP-8A2BE2)](https://modelcontextprotocol.io)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Node](https://img.shields.io/badge/Node.js-≥18-339933?logo=node.js&logoColor=white)](https://nodejs.org)
@@ -66,6 +66,17 @@ Tailscale Funnel/Serve  ──►  jarvis-mcp-server :3701
 | `jarvis_create_distillation` | Save a conversation distillation to the vault |
 | `sync_psychometric_study_progress` | Parse homework markdown checkboxes in the vault and sync completion data into SQLite |
 
+### 🧠 Shared AI Memory
+| Tool | Description |
+|---|---|
+| `memory_index` | Read the index of `_MEMORY/` (one line per fact) |
+| `memory_get` | Read one fact, or `profile` / `now` / `review` / `rules` |
+| `memory_upsert` | Add or update a fact and its index line, or replace `now` / `review` |
+| `memory_log` | Add a line to the day's AI log in `_AI-SPACE/Logs/` |
+
+`memory_upsert` refuses `rules` and `profile`. No Jarvis file tool can write, move or
+delete `_MEMORY/00-rules.md` (`AI_READ_ONLY_FILES` in `src/constants.ts`).
+
 ### 🗄️ SQLite Database
 | Tool | Description |
 |---|---|
@@ -87,7 +98,8 @@ Tailscale Funnel/Serve  ──►  jarvis-mcp-server :3701
 > **Security:** All filesystem operations are restricted to directories listed in
 > `FS_ALLOWED_PATHS` in `src/constants.ts`. Paths outside this allowlist are
 > rejected before any I/O runs — and `.env`/`.git` are denied even inside an allowed
-> directory (see `src/utils/pathSafety.ts`).
+> directory (see `src/utils/pathSafety.ts`). The `jarvis_*` vault tools use the same
+> guard and can't leave the vault. Run `npm test` after touching any of this.
 
 ---
 
@@ -394,6 +406,7 @@ See [`docs/adding-features-quick.md`](docs/adding-features-quick.md) for the exa
 
 | Version | Notes |
 |---|---|
+| 1.10.0 | Added the shared AI memory tools (`memory_index`/`get`/`upsert`/`log`), replacing the unused `vault_memory_*` tools; security fixes: `jarvis_*` vault tools can no longer leave the vault, `.env`/`.git` checks ignore case and resolve links, Defuddle and the Obsidian CLI no longer run through `cmd /c`, `00-rules.md` is read-only for AIs; canvas/base files are written directly to disk; added `npm test` |
 | 1.9.0 | DB-backed, per-client-revocable access tokens (`tokenStore.ts`, `mint-token`/`revoke-token`/`list-tokens` scripts) replacing the in-memory OAuth token map; new `/api/*` REST facade + OpenAPI schema for non-MCP callers (Gemini/AI Studio); phone-friendly `/dashboard/gemini` chat page (Gemini function calling against the vault, conversation history, markdown rendering, model switcher) plus a standalone `gemini-chat` terminal client; extracted shared tool logic so MCP tools and the REST facade share one implementation; split `obsidian.ts` into `obsidian.ts`/`obsidianStructured.ts`/`obsidianShared.ts`; added `Strict-Transport-Security`/`X-Content-Type-Options` headers |
 | 1.8.1 | Filled in version history from 1.3.1 through 1.8.0 (this table) |
 | 1.8.0 | Hardened `fs_*` tools' path safety checks; simplified the PM2 install/resurrect ops scripts |

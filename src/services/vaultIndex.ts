@@ -3,8 +3,8 @@ import { watch } from "chokidar";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { glob } from "fs/promises";
+import { VAULT_PATH } from "../constants.js";
 
-const VAULT_PATH = "C:/Gal's Obsidian Vault";
 const DB_PATH = "C:/jarvis-mcp-server/data/vault-fts.db";
 
 export interface FtsResult {

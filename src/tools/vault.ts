@@ -1,7 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync, mkdirSync } from "fs";
-import { join, dirname } from "path";
+import { dirname } from "path";
 import { CHARACTER_LIMIT } from "../constants.js";
+import { assertWriteAllowed, resolveVaultPath } from "../utils/pathSafety.js";
 import { vaultIndex, type FtsResult } from "../services/vaultIndex.js";
 import {
   ReadNoteInputSchema,
@@ -16,16 +17,16 @@ import {
   type SearchVaultInput,
 } from "../schemas/vault.js";
 
-const VAULT_PATH = "C:/Gal's Obsidian Vault";
-
-function vaultPath(notePath: string): string {
-  return join(VAULT_PATH, notePath);
+function writableVaultPath(notePath: string): string {
+  const absolutePath = resolveVaultPath(notePath);
+  assertWriteAllowed(absolutePath);
+  return absolutePath;
 }
 
 // ─── shared logic — called by both the MCP tools below and the REST facade ──
 
 export function readNote(path: string): { found: false } | { found: true; content: string; truncated: boolean } {
-  const abs = vaultPath(path);
+  const abs = resolveVaultPath(path);
   if (!existsSync(abs)) return { found: false };
   let text = readFileSync(abs, "utf-8");
   const truncated = text.length > CHARACTER_LIMIT;
@@ -37,7 +38,7 @@ export function readNote(path: string): { found: false } | { found: true; conten
 }
 
 export function createNote(path: string, content: string, overwrite: boolean): { created: true } | { created: false; reason: string } {
-  const abs = vaultPath(path);
+  const abs = writableVaultPath(path);
   if (!overwrite && existsSync(abs)) {
     return { created: false, reason: `A note already exists at '${path}'. Pass overwrite=true to replace it, or append instead.` };
   }
@@ -47,13 +48,13 @@ export function createNote(path: string, content: string, overwrite: boolean): {
 }
 
 export function appendNote(path: string, content: string): void {
-  const abs = vaultPath(path);
+  const abs = writableVaultPath(path);
   mkdirSync(dirname(abs), { recursive: true });
   appendFileSync(abs, `\n${content}`, "utf-8");
 }
 
 export function listNotes(folder: string): { entries: string[] } {
-  const abs = vaultPath(folder ?? "");
+  const abs = resolveVaultPath(folder ?? "");
   if (!existsSync(abs)) return { entries: [] };
   const entries = readdirSync(abs, { withFileTypes: true });
   return { entries: entries.map((e) => (e.isDirectory() ? `${e.name}/` : e.name)) };

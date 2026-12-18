@@ -1,44 +1,78 @@
+import { realpathSync } from "fs";
 import path from "path";
-import { FS_ALLOWED_PATHS } from "../constants.js";
+import { AI_READ_ONLY_FILES, FS_ALLOWED_PATHS, VAULT_PATH } from "../constants.js";
 
-// Segments that are never accessible via fs_* tools, even inside an otherwise-allowed
-// directory. FS_ALLOWED_PATHS includes this project's own root (C:/jarvis-mcp-server),
-// so without this denylist, fs_read_file could read .env directly -- OAUTH_CLIENT_SECRET,
-// OBSIDIAN_API_KEY, and AUTH_APPROVAL_PASSWORD in one call -- or read raw .git internals.
-// Exact-segment match only: this deliberately does NOT block ".env.example" (no secrets,
-// meant to be read normally).
-const DENIED_EXACT_SEGMENTS = new Set([".env", ".git"]);
+// Segments no tool may touch, even inside an otherwise-allowed directory. The
+// project root is allowed, so without this a tool could read .env directly.
+// Exact-segment match: deliberately does NOT block ".env.example" (no secrets).
+const DENIED_SEGMENTS = new Set([".env", ".git"]);
 
-function isDeniedPath(resolvedPath: string): boolean {
-    return resolvedPath.split(path.sep).some((segment) => DENIED_EXACT_SEGMENTS.has(segment));
+export function isInside(parent: string, child: string): boolean {
+    const relative = path.relative(parent, child);
+    const climbsOut = relative === ".." || relative.startsWith(`..${path.sep}`);
+    return !climbsOut && !path.isAbsolute(relative);
 }
 
-// This function checks if a given path is allowed based on the FS_ALLOWED_PATHS constant.
-// It resolves the input path and compares it against the allowed paths.
-// Why? Because there are security concerns with allowing arbitrary file access
-// using shortcuts like "..", ".", or symlinks. 
-// If the resolved path starts with any of the allowed paths,
-// it returns true; otherwise, false.
+/**
+ * Resolves symlinks, junctions and Windows 8.3 short names ("GALPRI~1"), so a path
+ * is judged by where it really lands. The part that doesn't exist yet is kept as is.
+ */
+function toRealPath(target: string): string {
+    const resolved = path.resolve(target);
+    try {
+        return realpathSync.native(resolved);
+    } catch {
+        const parent = path.dirname(resolved);
+        return parent === resolved ? resolved : path.join(toRealPath(parent), path.basename(resolved));
+    }
+}
+
+// Windows ignores case and trailing dots/spaces, so ".ENV" and ".env." open ".env".
+function normalizeSegment(segment: string): string {
+    return segment.toLowerCase().replace(/[. ]+$/, "");
+}
+
+function assertNoDeniedSegment(resolvedPath: string, originalPath: string): void {
+    const segments = resolvedPath.slice(path.parse(resolvedPath).root.length).split(path.sep);
+    // A colon after the drive letter addresses an NTFS alternate stream (".env::$DATA").
+    const isDenied = segments.some((s) => s.includes(":") || DENIED_SEGMENTS.has(normalizeSegment(s)));
+    if (isDenied) {
+        throw new Error(`Access denied: '${originalPath}' matches a denied file/pattern (.env, .git).`);
+    }
+}
+
+function assertInsideAny(allowedRoots: string[], checkPath: string): string {
+    // Checked both before and after resolving links: realpath turns a stream name
+    // or short name into something else, and neither form may be a denied one.
+    assertNoDeniedSegment(path.resolve(checkPath), checkPath);
+    const realPath = toRealPath(checkPath);
+    assertNoDeniedSegment(realPath, checkPath);
+    if (!allowedRoots.some((root) => isInside(toRealPath(root), realPath))) {
+        throw new Error(`Access denied: '${checkPath}' is outside the allowed directories.`);
+    }
+    return realPath;
+}
+
+/** Throws unless the path is inside FS_ALLOWED_PATHS and not a denied file. */
 export default function assertPathAllowed(checkPath: string): void {
-    // Resolving the input path to its absolute form to prevent directory traversal attacks.
-    const resolvedPath = path.resolve(checkPath);
+    assertInsideAny(FS_ALLOWED_PATHS, checkPath);
+}
 
-    // Deny-list wins even inside an otherwise-allowed directory -- secrets and VCS
-    // internals are never fair game for fs_* tools, regardless of FS_ALLOWED_PATHS.
-    if (isDeniedPath(resolvedPath)) {
-        throw new Error(`Access denied: '${checkPath}' matches a denied file/pattern (.env, .git).`);
+/**
+ * Like assertPathAllowed, and also refuses files only Gal may change. Covers their
+ * parent folders too, so moving or deleting a whole folder can't get around it.
+ */
+export function assertWriteAllowed(checkPath: string): void {
+    const realPath = assertInsideAny(FS_ALLOWED_PATHS, checkPath);
+    const protectedFile = AI_READ_ONLY_FILES.find((file) => isInside(realPath, toRealPath(file)));
+    if (protectedFile) {
+        throw new Error(`Access denied: '${path.basename(protectedFile)}' is read-only for AIs. Suggest the change to Gal instead.`);
     }
+}
 
-    // Iterating through the allowed paths and checking if the resolved path starts with any of them.
-    for (const allowedPath of FS_ALLOWED_PATHS) {
-        // Resolve the allowed path to its absolute form for accurate comparison.
-        const resolvedAllowedPath = path.resolve(allowedPath);
-        // If the resolved path starts with the resolved allowed path, it is considered safe and allowed.
-        if (resolvedPath.startsWith(resolvedAllowedPath + path.sep) || resolvedPath === resolvedAllowedPath) {
-            return;
-        }
-    }
-
-    // If the resolved path does not start with any of the allowed paths, it is considered unsafe.
-    throw new Error(`Access denied: '${checkPath}' is outside the allowed directories.`);
-};
+/** Turns a vault-relative path into an absolute one, refusing anything outside the vault. */
+export function resolveVaultPath(notePath: string, vaultRoot: string = VAULT_PATH): string {
+    const absolutePath = path.join(vaultRoot, notePath);
+    assertInsideAny([vaultRoot], absolutePath);
+    return absolutePath;
+}

@@ -13,7 +13,7 @@ import { buildOpenApiRouter } from "./openapi.js";
  * subset of tools is exposed here (see the security-plan conversation this
  * came from): vault CRUD/search, distillation, read-only DB access, study
  * sync, and the lower-risk obsidian file writers. Filesystem tools, raw SQL
- * execution, obsidian_cli, vault-memory sync, and Discord stay MCP-only.
+ * execution, obsidian_cli, the memory_* tools, and Discord stay MCP-only.
  *
  * /api/openapi.json is intentionally NOT behind requireApiToken -- Gemini
  * needs to fetch the schema before it has anywhere to put a token, and the

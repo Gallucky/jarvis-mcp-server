@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { run, errorText, tokenise } from "./obsidianShared.js";
+import { runDefuddle, runObsidianCli, errorText, tokenise } from "./obsidianShared.js";
 
 // ─── schemas ────────────────────────────────────────────────────────────────
 
@@ -27,9 +27,14 @@ const MarkdownValidateSchema = z.object({
 // ─── shared logic — called by both the MCP tools below and the REST facade ──
 
 export async function extractWebPage(url: string, property?: string): Promise<string> {
-  const args = ["parse", url, "--md"];
+  // Defuddle also opens local files, so anything that isn't a web address is refused.
+  const { protocol, href } = new URL(url);
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new Error("Only http and https URLs are supported.");
+  }
+  const args = ["parse", href, "--md"];
   if (property) args.push("-p", property);
-  return run("defuddle", args);
+  return runDefuddle(args);
 }
 
 export function validateMarkdown(content: string): string[] {
@@ -133,7 +138,7 @@ Examples:
       try {
         // Split the command string into argv while respecting quoted strings
         const argv = tokenise(params.command);
-        const output = await run("obsidian", argv);
+        const output = await runObsidianCli(argv);
         return { content: [{ type: "text", text: output || "(no output)" }] };
       } catch (error) {
         return { isError: true, content: [{ type: "text", text: errorText(error) }] };

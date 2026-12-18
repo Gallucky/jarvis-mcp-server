@@ -1,6 +1,6 @@
 {
   "name": "jarvis-mcp-server",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Custom MCP server wrapping the Obsidian Local REST API, with Jarvis-specific workflow tools, for remote access from any Claude client.",
   "type": "module",
   "main": "dist/index.js",
@@ -11,6 +11,7 @@
     "dev:dashboard": "esbuild home=src/dashboard/home/index.tsx study=src/dashboard/study/index.tsx claude=src/dashboard/claude/index.tsx task=src/dashboard/task/index.tsx --bundle --outdir=public --jsx=automatic --target=es2020 --charset=utf8 --external:/fonts/* --sourcemap --watch",
     "build": "tsc && npm run build:dashboard",
     "build:dashboard": "esbuild home=src/dashboard/home/index.tsx study=src/dashboard/study/index.tsx claude=src/dashboard/claude/index.tsx task=src/dashboard/task/index.tsx --bundle --minify --outdir=public --jsx=automatic --target=es2020 --charset=utf8 --external:/fonts/*",
+    "test": "node --import tsx --test tests/*.test.ts",
     "clean": "rm -rf dist",
     "migrate": "tsc && node dist/scripts/migrate.js",
     "sync:study": "tsc && node dist/scripts/syncCheckboxes.js",

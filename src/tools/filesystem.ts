@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import assertPathAllowed from "../utils/pathSafety.js";
+import assertPathAllowed, { assertWriteAllowed } from "../utils/pathSafety.js";
 import { CHARACTER_LIMIT } from "../constants.js";
 import {
     FSReadSchema, type FSReadInput,
@@ -76,7 +76,7 @@ Returns:
         },
         async (params: FSAppendInput) => {
             try {
-                assertPathAllowed(params.path);
+                assertWriteAllowed(params.path);
                 await fs.appendFile(params.path, params.contents, "utf-8");
                 return { content: [{ type: "text", text: `Appended ${params.contents.length} bytes to ${params.path}` }] };
             } catch (error) {
@@ -111,7 +111,7 @@ Returns:
         },
         async (params: FSWriteInput) => {
             try {
-                assertPathAllowed(params.path);
+                assertWriteAllowed(params.path);
                 await fs.writeFile(params.path, params.contents, "utf-8");
                 return { content: [{ type: "text", text: `Wrote ${params.contents.length} bytes to ${params.path}` }] };
             } catch (error) {
@@ -180,8 +180,8 @@ Returns:
         },
         async (params: FSMoveInput) => {
             try {
-                assertPathAllowed(params.path_from);
-                assertPathAllowed(params.path_to);
+                assertWriteAllowed(params.path_from);
+                assertWriteAllowed(params.path_to);
                 await fs.rename(params.path_from, params.path_to);
                 return { content: [{ type: "text", text: `Moved ${params.path_from} to ${params.path_to}` }] };
             } catch (error) {
@@ -215,7 +215,7 @@ Returns:
         },
         async (params: FSDeleteInput) => {
             try {
-                assertPathAllowed(params.path);
+                assertWriteAllowed(params.path);
                 if (!params.confirm) {
                     return {
                         isError: true,
